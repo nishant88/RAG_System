@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TechCorp Handbook RAG Assistant</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #1a2340;
+      --border: #28345a;
+      --text: #eef2ff;
+      --muted: #9aa7cc;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --user-bubble: #3b49df;
+      --bot-bubble: #18213a;
+      --success: #34d399;
+      --error: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #1b2447 0%, var(--bg) 55%);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(19, 26, 46, 0.85);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .title-wrap p {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 880px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 20px 16px;
+      overflow: hidden;
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .chip:hover {
+      background: var(--panel-2);
+      border-color: var(--accent);
+    }
+
+    #chat-log {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 6px;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 85%;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      line-height: 1.5;
+      font-size: 0.94rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user .bubble {
+      background: var(--user-bubble);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.bot .bubble {
+      background: var(--bot-bubble);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.bot.error .bubble {
+      border-color: rgba(248, 113, 113, 0.5);
+      color: var(--error);
+    }
+
+    details.sources {
+      margin-top: 6px;
+      background: rgba(19, 26, 46, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      width: 100%;
+    }
+
+    details.sources summary {
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .source-item {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(40, 52, 90, 0.6);
+    }
+
+    .source-page {
+      font-weight: 600;
+      color: #a5b4fc;
+      margin-bottom: 4px;
+    }
+
+    .source-snippet {
+      white-space: pre-wrap;
+      line-height: 1.4;
+    }
+
+    form.composer {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.95rem;
+      resize: none;
+      outline: none;
+      min-height: 24px;
+      max-height: 140px;
+      padding: 4px 6px;
+    }
+
+    button.send-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 18px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    button.send-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button.send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <h1>TechCorp Handbook RAG Assistant</h1>
+      <p>Ask questions grounded in your PDF via Chroma + Gemini</p>
+    </div>
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span id="status-text">Connecting...</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="suggestions">
+      <button class="chip" type="button">What is the remote work policy?</button>
+      <button class="chip" type="button">What equipment do engineers get?</button>
+      <button class="chip" type="button">When is payroll?</button>
+      <button class="chip" type="button">What are the standard work hours?</button>
+    </div>
+
+    <div id="chat-log">
+      <div class="msg bot">
+        <div class="bubble">Hi! Ask me anything about the TechCorp Official Employee Handbook.</div>
+      </div>
+    </div>
+
+    <form class="composer" id="ask-form">
+      <textarea id="question-input" rows="1" placeholder="Type your question here... (Enter to send, Shift+Enter for newline)" required></textarea>
+      <button class="send-btn" id="send-btn" type="submit">Ask</button>
+    </form>
+  </main>
+
+  <script>
+    const chatLog = document.getElementById("chat-log");
+    const form = document.getElementById("ask-form");
+    const input = document.getElementById("question-input");
+    const sendBtn = document.getElementById("send-btn");
+    const statusText = document.getElementById("status-text");
+
+    async function loadInfo() {
+      try {
+        const res = await fetch("/api/info");
+        if (!res.ok) throw new Error("Failed to load info");
+        const data = await res.json();
+        statusText.textContent = `${data.document} • ${data.chunks} chunks • ${data.model}`;
+      } catch {
+        statusText.textContent = "Ready";
+      }
+    }
+
+    function appendMessage(role, text, sources = [], isError = false) {
+      const wrapper = document.createElement("div");
+      wrapper.className = `msg ${role}${isError ? " error" : ""}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      wrapper.appendChild(bubble);
+
+      if (sources && sources.length > 0) {
+        const details = document.createElement("details");
+        details.className = "sources";
+
+        const summary = document.createElement("summary");
+        summary.textContent = `View ${sources.length} retrieved handbook chunk${sources.length === 1 ? "" : "s"}`;
+        details.appendChild(summary);
+
+        for (const src of sources) {
+          const item = document.createElement("div");
+          item.className = "source-item";
+
+          const page = document.createElement("div");
+          page.className = "source-page";
+          page.textContent = src.page ? `Page ${src.page}` : "Excerpt";
+          item.appendChild(page);
+
+          const snippet = document.createElement("div");
+          snippet.className = "source-snippet";
+          snippet.textContent = src.snippet;
+          item.appendChild(snippet);
+
+          details.appendChild(item);
+        }
+        wrapper.appendChild(details);
+      }
+
+      chatLog.appendChild(wrapper);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return wrapper;
+    }
+
+    async function submitQuestion(question) {
+      const trimmed = question.trim();
+      if (!trimmed) return;
+
+      appendMessage("user", trimmed);
+      input.value = "";
+      input.style.height = "auto";
+      sendBtn.disabled = true;
+
+      const thinkingEl = appendMessage("bot", "Searching handbook and generating answer...");
+
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: trimmed }),
+        });
+        const data = await res.json();
+        thinkingEl.remove();
+        if (!res.ok) {
+          appendMessage("bot", data.error || "Request failed.", [], true);
+        } else {
+          appendMessage("bot", data.answer, data.sources || []);
+        }
+      } catch (err) {
+        thinkingEl.remove();
+        appendMessage("bot", `Network error: ${err.message}`, [], true);
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitQuestion(input.value);
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        submitQuestion(input.value);
+      }
+    });
+
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 140) + "px";
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        submitQuestion(chip.textContent);
+      });
+    });
+
+    loadInfo();
+  </script>
+</body>
+</html>
